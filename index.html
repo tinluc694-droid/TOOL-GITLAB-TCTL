@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>GitLab Multi-Account Uploader</title>
+  <link rel="icon" href="/icon-web.png" type="image/png" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet"/>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f5f5f5;
+      padding: 2rem;
+    }
+    .glass {
+      background: #fff;
+      border-radius: 1rem;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+      padding: 2rem;
+      margin-bottom: 2rem;
+      border: 1px solid #e0e0e0;
+    }
+    .account-box {
+      background-color: #ffffff;
+      padding: 1.5rem;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+      margin-bottom: 1.5rem;
+      position: relative;
+    }
+    .results-box {
+      background-color: #ffffff;
+      border: 1px solid #ccc;
+      border-radius: 12px;
+      padding: 1rem;
+      margin-top: 1rem;
+      white-space: pre-wrap;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
+      max-height: 300px;
+      overflow-y: auto;
+    }
+    .btn-glow {
+      background-color: #fc6d26;
+      color: white;
+      border: none;
+      transition: 0.3s;
+      box-shadow: 0 0 0 rgba(255, 102, 0, 0.5);
+    }
+    .btn-glow:hover {
+      box-shadow: 0 0 20px rgba(255, 102, 0, 0.4);
+    }
+    .btn-copy {
+      background-color: #fc6d26;
+      color: white;
+      border: none;
+    }
+    .btn-copy:hover {
+      background-color: #e65c15;
+    }
+    .remove-btn {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      color: #dc3545;
+      background: none;
+      border: none;
+      font-size: 1.2rem;
+      cursor: pointer;
+    }
+    .remove-btn:hover {
+      color: #a71d2a;
+    }
+    h2 img {
+      height: 40px;
+      margin-right: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2 class="mb-4 text-center">
+      <img src="/icon-web.png" alt="GitLab Logo" />
+      GitLab Multi-Account Uploader
+    </h2>
+
+    <form id="uploadForm">
+      <!-- Account Info -->
+      <div class="glass">
+        <h4 class="mb-2">🔐 Account Information</h4>
+        <div id="accounts">
+          <div class="account-box">
+            <button type="button" class="remove-btn" onclick="removeAccount(this)" title="Remove account">&times;</button>
+            <h5>Account 1</h5>
+            <div class="mb-3">
+              <label class="form-label">Token</label>
+              <input type="text" name="token" class="form-control" required />
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Group ID</label>
+              <input type="text" name="group_id" class="form-control" required />
+            </div>
+          </div>
+        </div>
+        <button type="button" class="btn btn-outline-warning mb-3" onclick="addAccount()">➕ Add Account</button>
+      </div>
+
+      <!-- Project Settings -->
+      <div class="glass">
+        <h4 class="mb-2">📂 Project Settings</h4>
+        <div class="mb-3">
+          <label class="form-label">Slug Prefix (e.g., <code>xv</code>)</label>
+          <input type="text" name="slug" class="form-control" required />
+        </div>
+        <div class="mb-2">
+          <label class="form-label">Select folder containing .txt or .md files</label>
+          <input type="file" name="files" class="form-control" webkitdirectory directory multiple required />
+        </div>
+      </div>
+
+      <!-- Upload Button -->
+      <div class="text-center mt-3">
+        <button type="submit" class="btn btn-glow px-4 py-2">🚀 Upload Now</button>
+      </div>
+    </form>
+
+    <!-- Upload Results -->
+    <h4 class="mt-4">📋 Upload Results:</h4>
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <span class="fw-bold">Generated Project Links</span>
+      <button id="copyBtn" class="btn btn-sm btn-copy d-none" onclick="copyResults()">📋 Copy All</button>
+    </div>
+    <div id="result" class="results-box">No results yet...</div>
+  </div>
+
+  <script>
+    function addAccount() {
+      const accountsDiv = document.getElementById("accounts");
+      const count = accountsDiv.querySelectorAll(".account-box").length + 1;
+      const div = document.createElement("div");
+      div.className = "account-box";
+      div.innerHTML = `
+        <button type="button" class="remove-btn" onclick="removeAccount(this)" title="Remove account">&times;</button>
+        <h5>Account ${count}</h5>
+        <div class="mb-3">
+          <label class="form-label">Token</label>
+          <input type="text" name="token" class="form-control" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Group ID</label>
+          <input type="text" name="group_id" class="form-control" required>
+        </div>
+      `;
+      accountsDiv.appendChild(div);
+    }
+
+    function removeAccount(button) {
+      const box = button.closest(".account-box");
+      box.remove();
+    }
+
+    document.getElementById("uploadForm").addEventListener("submit", async function (e) {
+      e.preventDefault();
+      const form = e.target;
+      const resultBox = document.getElementById("result");
+      const uploadBtn = form.querySelector("button[type='submit']");
+      const copyBtn = document.getElementById("copyBtn");
+
+      resultBox.textContent = "⏳ Uploading... Please wait.";
+      uploadBtn.disabled = true;
+      uploadBtn.textContent = "Uploading...";
+      copyBtn.classList.add("d-none");
+
+      const formData = new FormData();
+      const tokens = [...form.querySelectorAll('input[name="token"]')].map(el => el.value.trim());
+      const group_ids = [...form.querySelectorAll('input[name="group_id"]')].map(el => el.value.trim());
+      const slug = form.querySelector('input[name="slug"]').value.trim();
+
+      if (tokens.length !== group_ids.length) {
+        resultBox.textContent = "❌ The number of tokens and group IDs must match.";
+        uploadBtn.disabled = false;
+        uploadBtn.textContent = "🚀 Upload Now";
+        return;
+      }
+
+      tokens.forEach(token => formData.append("token", token));
+      group_ids.forEach(id => formData.append("group_id", id));
+      formData.append("slug", slug);
+
+      const files = form.querySelector('input[name="files"]').files;
+      for (const file of files) {
+        if (file.name.endsWith(".txt") || file.name.endsWith(".md")) {
+          formData.append("files", file);
+        }
+      }
+
+      try {
+        const res = await fetch("https://tctl-tool-gitlab.onrender.com/upload", {
+          method: "POST",
+          body: formData
+        });
+
+        const json = await res.json();
+        console.log("Server response:", json);
+
+        if (json.error) {
+          resultBox.textContent = `❌ Error: ${json.details || json.error}`;
+          copyBtn.classList.add("d-none");
+        } else if (Array.isArray(json.projects)) {
+          const urls = json.projects.map(p => p.url).join("\n");
+          resultBox.textContent = urls || "✅ Upload complete but no projects created.";
+          if (urls) copyBtn.classList.remove("d-none");
+        } else {
+          resultBox.textContent = "✅ Upload completed.";
+          copyBtn.classList.add("d-none");
+        }
+
+      } catch (err) {
+        resultBox.textContent = `❌ Request failed: ${err.message}`;
+        copyBtn.classList.add("d-none");
+      } finally {
+        uploadBtn.disabled = false;
+        uploadBtn.textContent = "🚀 Upload Now";
+      }
+    });
+
+    function copyResults() {
+      const resultText = document.getElementById("result").textContent;
+      navigator.clipboard.writeText(resultText).then(() => {
+        alert("✅ All links copied to clipboard!");
+      }).catch(err => {
+        alert("❌ Failed to copy: " + err);
+      });
+    }
+  </script>
+</body>
+</html>
